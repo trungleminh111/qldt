@@ -170,9 +170,13 @@ def lay_chi_tiet_quan_nhan(ma_tu_sinh, khoa_don_vi_gioi_han=None):
                 GROUP BY khoa_dien_thoai
             ) gn2 ON gn1.ma_tu_sinh = gn2.max_id
         ) gn ON gn.khoa_dien_thoai = dt.ma_tu_sinh
-        WHERE (qn.ma_tu_sinh = ? OR qn.ma_quan_nhan = ?) AND qn.da_xoa = 0
-    """
-    tham_so = [ma_tu_sinh, ma_tu_sinh]
+        WHERE """
+    if str(ma_tu_sinh).isdigit():
+        cau_lenh += "(qn.ma_tu_sinh = ? OR qn.ma_quan_nhan = ?) AND qn.da_xoa = 0\n    "
+        tham_so = [int(ma_tu_sinh), str(ma_tu_sinh)]
+    else:
+        cau_lenh += "qn.ma_quan_nhan = ? AND qn.da_xoa = 0\n    "
+        tham_so = [str(ma_tu_sinh)]
     if khoa_don_vi_gioi_han:
         dieu_kien_dv, tham_so_dv = tao_dieu_kien_don_vi("qn.khoa_don_vi", khoa_don_vi_gioi_han)
         cau_lenh += dieu_kien_dv
