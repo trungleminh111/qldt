@@ -31,8 +31,12 @@ if os.path.exists(env_path):
     except Exception:
         pass
 
-DB_BACKEND = os.environ.get("DB_BACKEND", "auto").strip().lower()
-DATABASE_URL = os.environ.get("POSTGRES_URL") or os.environ.get("DATABASE_URL")
+default_backend = "auto" if os.environ.get("VERCEL") else "sqlite"
+DB_BACKEND = os.environ.get("DB_BACKEND", default_backend).strip().lower()
+if DB_BACKEND == "sqlite":
+    DATABASE_URL = None
+else:
+    DATABASE_URL = os.environ.get("POSTGRES_URL") or os.environ.get("DATABASE_URL")
 custom_sqlite = os.environ.get("SQLITE_PATH")
 
 if os.environ.get("VERCEL"):

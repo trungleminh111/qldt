@@ -1,6 +1,10 @@
+import time
 import hashlib
 from werkzeug.security import generate_password_hash, check_password_hash
 from models.co_so_du_lieu import lay_ket_noi
+
+_cache_vai_tro = None
+_cache_quyen = None
 
 BAC_VAI_TRO = {
     "QUAN_TRI": 100,
@@ -155,31 +159,48 @@ def lay_chi_tiet_tai_khoan(ma_tu_sinh):
     return ket_qua
 
 def lay_danh_sach_vai_tro():
+    global _cache_vai_tro
+    now = time.time()
+    if _cache_vai_tro and (now - _cache_vai_tro[0] < 60.0):
+        return _cache_vai_tro[1]
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
     con_tro.execute("SELECT * FROM vai_tro WHERE dang_dung = 1 ORDER BY ma_tu_sinh ASC")
     vai_tro_list = [dict(row) for row in con_tro.fetchall()]
 
+    con_tro.execute("""
+        SELECT vq.khoa_vai_tro, qh.ma_tu_sinh, qh.ten_quyen, qh.ma_quyen, qh.nhom
+        FROM vai_tro_quyen vq
+        JOIN quyen_han qh ON vq.khoa_quyen = qh.ma_tu_sinh
+        ORDER BY qh.ma_tu_sinh ASC
+    """)
+    quyen_theo_vt = {}
+    for row in con_tro.fetchall():
+        d = dict(row)
+        kvt = d.pop("khoa_vai_tro")
+        quyen_theo_vt.setdefault(kvt, []).append(d)
+
     for vt in vai_tro_list:
-        con_tro.execute("""
-            SELECT qh.ma_tu_sinh, qh.ten_quyen, qh.ma_quyen, qh.nhom
-            FROM vai_tro_quyen vq
-            JOIN quyen_han qh ON vq.khoa_quyen = qh.ma_tu_sinh
-            WHERE vq.khoa_vai_tro = ?
-        """, (vt["ma_tu_sinh"],))
-        vt["cac_quyen"] = [dict(r) for r in con_tro.fetchall()]
-        vt["ds_ma_quyen"] = [r["ma_quyen"] for r in vt["cac_quyen"]]
-        vt["cac_quyen_ids"] = [r["ma_tu_sinh"] for r in vt["cac_quyen"]]
+        cac_quyen = quyen_theo_vt.get(vt["ma_tu_sinh"], [])
+        vt["cac_quyen"] = cac_quyen
+        vt["ds_ma_quyen"] = [r["ma_quyen"] for r in cac_quyen]
+        vt["cac_quyen_ids"] = [r["ma_tu_sinh"] for r in cac_quyen]
 
     ket_noi.close()
+    _cache_vai_tro = (now, vai_tro_list)
     return vai_tro_list
 
 def lay_danh_sach_quyen():
+    global _cache_quyen
+    now = time.time()
+    if _cache_quyen and (now - _cache_quyen[0] < 60.0):
+        return _cache_quyen[1]
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
     con_tro.execute("SELECT * FROM quyen_han ORDER BY nhom ASC, ma_tu_sinh ASC")
     ket_qua = [dict(row) for row in con_tro.fetchall()]
     ket_noi.close()
+    _cache_quyen = (now, ket_qua)
     return ket_qua
 
 def them_tai_khoan(ten_dang_nhap, mat_khau, ho_ten, khoa_vai_tro, khoa_quan_nhan=None, pham_vi_loai="TOAN_BO", pham_vi_khoa=None):
@@ -292,11 +313,15 @@ def xoa_tai_khoan(ma_tu_sinh):
     return True
 
 def cap_nhat_quyen_vai_tro(khoa_vai_tro, danh_sach_khoa_quyen):
+    global _cache_vai_tro
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
     con_tro.execute("DELETE FROM vai_tro_quyen WHERE khoa_vai_tro = ?", (khoa_vai_tro,))
-    for kq in danh_sach_khoa_quyen:
-        con_tro.execute("INSERT INTO vai_tro_quyen (khoa_vai_tro, khoa_quyen) VALUES (?, ?)", (khoa_vai_tro, kq))
+    if danh_sach_khoa_quyen:
+        placeholders = ", ".join(["(?, ?)"] * len(danh_sach_khoa_quyen))
+        flat_params = [v for kq in danh_sach_khoa_quyen for v in (khoa_vai_tro, kq)]
+        con_tro.execute(f"INSERT INTO vai_tro_quyen (khoa_vai_tro, khoa_quyen) VALUES {placeholders}", flat_params)
     ket_noi.commit()
     ket_noi.close()
+    _cache_vai_tro = None
 

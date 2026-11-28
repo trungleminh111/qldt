@@ -81,6 +81,7 @@
 
       <label for="tu_donvi">Đơn vị phụ trách / quản lý</label>
       <select id="tu_donvi" name="khoa_don_vi_quan_ly">
+        <option value="">-- Toàn đơn vị (Chung) --</option>
         {% for dv in don_vi_list %}
           <option value="{{ dv.ma_tu_sinh }}">{{ dv.ten_don_vi }}</option>
         {% endfor %}

@@ -28,51 +28,23 @@ def lay_thong_ke_tong_quan(khoa_don_vi_gioi_han=None):
     dieu_kien_dv, params_dv = tao_dieu_kien_don_vi("dv.ma_tu_sinh", khoa_don_vi_gioi_han)
     dieu_kien_raw, params_raw = tao_dieu_kien_don_vi("khoa_don_vi", khoa_don_vi_gioi_han)
     if dieu_kien_qn:
-        con_tro.execute(f"SELECT COUNT(*) FROM quan_nhan WHERE da_xoa = 0 {dieu_kien_raw}", params_raw)
-        tong_quan_nhan = con_tro.fetchone()[0]
-
         con_tro.execute(f"""
-            SELECT COUNT(*)
-            FROM dien_thoai dt
-            JOIN quan_nhan qn ON dt.khoa_quan_nhan = qn.ma_tu_sinh
-            WHERE dt.da_xoa = 0 {dieu_kien_qn}
-        """, params_qn)
-        tong_dien_thoai = con_tro.fetchone()[0]
-
-        con_tro.execute(f"""
-            SELECT COUNT(*)
-            FROM dien_thoai dt
-            JOIN quan_nhan qn ON dt.khoa_quan_nhan = qn.ma_tu_sinh
-            INNER JOIN (
-                SELECT gn1.khoa_dien_thoai, gn1.loai
-                FROM lich_su_giao_nhan gn1
-                INNER JOIN (
-                    SELECT khoa_dien_thoai, MAX(ma_tu_sinh) AS max_id
-                    FROM lich_su_giao_nhan
-                    GROUP BY khoa_dien_thoai
-                ) gn2 ON gn1.ma_tu_sinh = gn2.max_id
-            ) gn ON gn.khoa_dien_thoai = dt.ma_tu_sinh
-            WHERE gn.loai = 'LAY_RA' AND dt.da_xoa = 0 {dieu_kien_qn}
-        """, params_qn)
-        da_lay = con_tro.fetchone()[0]
+            SELECT
+                (SELECT COUNT(*) FROM quan_nhan WHERE da_xoa = 0 {dieu_kien_raw}) AS tong_quan_nhan,
+                (SELECT COUNT(*) FROM dien_thoai dt JOIN quan_nhan qn ON dt.khoa_quan_nhan = qn.ma_tu_sinh WHERE dt.da_xoa = 0 {dieu_kien_qn}) AS tong_dien_thoai,
+                (SELECT COUNT(*) FROM dien_thoai dt JOIN quan_nhan qn ON dt.khoa_quan_nhan = qn.ma_tu_sinh INNER JOIN (
+                    SELECT gn1.khoa_dien_thoai, gn1.loai FROM lich_su_giao_nhan gn1 INNER JOIN (
+                        SELECT khoa_dien_thoai, MAX(ma_tu_sinh) AS max_id FROM lich_su_giao_nhan GROUP BY khoa_dien_thoai
+                    ) gn2 ON gn1.ma_tu_sinh = gn2.max_id
+                ) gn ON gn.khoa_dien_thoai = dt.ma_tu_sinh WHERE gn.loai = 'LAY_RA' AND dt.da_xoa = 0 {dieu_kien_qn}) AS da_lay,
+                (SELECT COUNT(*) FROM lich_su_giao_nhan gn JOIN quan_nhan qn ON gn.khoa_quan_nhan = qn.ma_tu_sinh WHERE gn.ket_qua = 'NGOAI_LE' {dieu_kien_qn}) AS so_ngoai_le
+        """, params_raw + params_qn + params_qn + params_qn)
+        counts_row = con_tro.fetchone()
+        tong_quan_nhan = counts_row[0] or 0
+        tong_dien_thoai = counts_row[1] or 0
+        da_lay = counts_row[2] or 0
         dang_trong_tu = tong_dien_thoai - da_lay
-
-        con_tro.execute(f"""
-            SELECT COUNT(*)
-            FROM lich_su_giao_nhan gn
-            JOIN quan_nhan qn ON gn.khoa_quan_nhan = qn.ma_tu_sinh
-            WHERE gn.ket_qua = 'NGOAI_LE' {dieu_kien_qn}
-        """, params_qn)
-        so_ngoai_le = con_tro.fetchone()[0]
-
-        con_tro.execute(f"""
-            SELECT dv.ten_don_vi, COUNT(qn.ma_tu_sinh) AS so_quan_nhan
-            FROM don_vi dv
-            LEFT JOIN quan_nhan qn ON qn.khoa_don_vi = dv.ma_tu_sinh AND qn.da_xoa = 0
-            WHERE dv.dang_dung = 1 {dieu_kien_dv}
-            GROUP BY dv.ma_tu_sinh, dv.ten_don_vi
-        """, params_dv)
-        quan_so_theo_don_vi = [dict(row) for row in con_tro.fetchall()]
+        so_ngoai_le = counts_row[3] or 0
 
         con_tro.execute(f"""
             SELECT dt.hang_san_xuat, COUNT(dt.ma_tu_sinh) AS so_luong
@@ -86,8 +58,8 @@ def lay_thong_ke_tong_quan(khoa_don_vi_gioi_han=None):
 
         con_tro.execute(f"""
             SELECT dv.ten_don_vi,
-                   COUNT(qn.ma_tu_sinh) AS quan_so,
-                   COUNT(dt.ma_tu_sinh) AS so_may,
+                   COUNT(DISTINCT qn.ma_tu_sinh) AS quan_so,
+                   COUNT(DISTINCT dt.ma_tu_sinh) AS so_may,
                    SUM(CASE WHEN dt.ma_tu_sinh IS NOT NULL AND gn.loai = 'LAY_RA' THEN 1 ELSE 0 END) AS da_lay,
                    SUM(CASE WHEN dt.ma_tu_sinh IS NOT NULL AND (gn.loai = 'NOP_VAO' OR gn.loai IS NULL) THEN 1 ELSE 0 END) AS trong_tu
             FROM don_vi dv
@@ -106,6 +78,7 @@ def lay_thong_ke_tong_quan(khoa_don_vi_gioi_han=None):
             GROUP BY dv.ma_tu_sinh, dv.ten_don_vi
         """, params_dv)
         thong_ke_don_vi = [dict(row) for row in con_tro.fetchall()]
+        quan_so_theo_don_vi = [{"ten_don_vi": r["ten_don_vi"], "so_quan_nhan": r["quan_so"]} for r in thong_ke_don_vi]
 
         con_tro.execute(f"""
             SELECT date(gn.thoi_gian) AS ngay,
@@ -121,41 +94,23 @@ def lay_thong_ke_tong_quan(khoa_don_vi_gioi_han=None):
         thong_ke_theo_ngay = [dict(row) for row in con_tro.fetchall()]
         thong_ke_theo_ngay.reverse()
     else:
-        con_tro.execute("SELECT COUNT(*) FROM quan_nhan WHERE da_xoa = 0")
-        tong_quan_nhan = con_tro.fetchone()[0]
-
-        con_tro.execute("SELECT COUNT(*) FROM dien_thoai WHERE da_xoa = 0")
-        tong_dien_thoai = con_tro.fetchone()[0]
-
         con_tro.execute("""
-            SELECT COUNT(*)
-            FROM dien_thoai dt
-            INNER JOIN (
-                SELECT gn1.khoa_dien_thoai, gn1.loai
-                FROM lich_su_giao_nhan gn1
-                INNER JOIN (
-                    SELECT khoa_dien_thoai, MAX(ma_tu_sinh) AS max_id
-                    FROM lich_su_giao_nhan
-                    GROUP BY khoa_dien_thoai
-                ) gn2 ON gn1.ma_tu_sinh = gn2.max_id
-            ) gn ON gn.khoa_dien_thoai = dt.ma_tu_sinh
-            WHERE gn.loai = 'LAY_RA' AND dt.da_xoa = 0
+            SELECT
+                (SELECT COUNT(*) FROM quan_nhan WHERE da_xoa = 0) AS tong_quan_nhan,
+                (SELECT COUNT(*) FROM dien_thoai WHERE da_xoa = 0) AS tong_dien_thoai,
+                (SELECT COUNT(*) FROM dien_thoai dt INNER JOIN (
+                    SELECT gn1.khoa_dien_thoai, gn1.loai FROM lich_su_giao_nhan gn1 INNER JOIN (
+                        SELECT khoa_dien_thoai, MAX(ma_tu_sinh) AS max_id FROM lich_su_giao_nhan GROUP BY khoa_dien_thoai
+                    ) gn2 ON gn1.ma_tu_sinh = gn2.max_id
+                ) gn ON gn.khoa_dien_thoai = dt.ma_tu_sinh WHERE gn.loai = 'LAY_RA' AND dt.da_xoa = 0) AS da_lay,
+                (SELECT COUNT(*) FROM lich_su_giao_nhan WHERE ket_qua = 'NGOAI_LE') AS so_ngoai_le
         """)
-        da_lay = con_tro.fetchone()[0]
+        counts_row = con_tro.fetchone()
+        tong_quan_nhan = counts_row[0] or 0
+        tong_dien_thoai = counts_row[1] or 0
+        da_lay = counts_row[2] or 0
         dang_trong_tu = tong_dien_thoai - da_lay
-
-        con_tro.execute("SELECT COUNT(*) FROM lich_su_giao_nhan WHERE ket_qua = 'NGOAI_LE'")
-        so_ngoai_le = con_tro.fetchone()[0]
-
-        con_tro.execute("""
-            SELECT dv.ten_don_vi, COUNT(qn.ma_tu_sinh) AS so_quan_nhan
-            FROM don_vi dv
-            LEFT JOIN quan_nhan qn ON qn.khoa_don_vi = dv.ma_tu_sinh AND qn.da_xoa = 0
-            WHERE dv.khoa_don_vi_cha IS NOT NULL AND dv.dang_dung = 1
-            GROUP BY dv.ma_tu_sinh, dv.ten_don_vi, dv.thu_tu
-            ORDER BY dv.thu_tu ASC
-        """)
-        quan_so_theo_don_vi = [dict(row) for row in con_tro.fetchall()]
+        so_ngoai_le = counts_row[3] or 0
 
         con_tro.execute("""
             SELECT dt.hang_san_xuat, COUNT(dt.ma_tu_sinh) AS so_luong
@@ -168,8 +123,8 @@ def lay_thong_ke_tong_quan(khoa_don_vi_gioi_han=None):
 
         con_tro.execute("""
             SELECT dv.ten_don_vi,
-                   COUNT(qn.ma_tu_sinh) AS quan_so,
-                   COUNT(dt.ma_tu_sinh) AS so_may,
+                   COUNT(DISTINCT qn.ma_tu_sinh) AS quan_so,
+                   COUNT(DISTINCT dt.ma_tu_sinh) AS so_may,
                    SUM(CASE WHEN dt.ma_tu_sinh IS NOT NULL AND gn.loai = 'LAY_RA' THEN 1 ELSE 0 END) AS da_lay,
                    SUM(CASE WHEN dt.ma_tu_sinh IS NOT NULL AND (gn.loai = 'NOP_VAO' OR gn.loai IS NULL) THEN 1 ELSE 0 END) AS trong_tu
             FROM don_vi dv
@@ -189,6 +144,7 @@ def lay_thong_ke_tong_quan(khoa_don_vi_gioi_han=None):
             ORDER BY dv.thu_tu ASC
         """)
         thong_ke_don_vi = [dict(row) for row in con_tro.fetchall()]
+        quan_so_theo_don_vi = [{"ten_don_vi": r["ten_don_vi"], "so_quan_nhan": r["quan_so"]} for r in thong_ke_don_vi]
 
         con_tro.execute("""
             SELECT date(thoi_gian) AS ngay,

@@ -201,7 +201,9 @@ def import_excel():
         flash("Vui lòng chọn tệp tin Excel (.xlsx).", "canh_bao")
         return redirect(url_for("quan_nhan.danh_sach"))
 
-    duong_dan_luu = os.path.join(config.UPLOAD_FOLDER, tep_tin.filename)
+    os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
+    ten_file = os.path.basename(tep_tin.filename) or "import_quan_nhan.xlsx"
+    duong_dan_luu = os.path.join(config.UPLOAD_FOLDER, ten_file)
     tep_tin.save(duong_dan_luu)
 
     khoa_don_vi_gioi_han = lay_don_vi_gioi_han()

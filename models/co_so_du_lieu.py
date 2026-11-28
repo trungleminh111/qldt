@@ -8,6 +8,7 @@ import sqlite3
 from urllib.parse import urlparse, unquote
 try:
     import pg8000.dbapi
+    import pg8000.converters
 except ImportError:
     pass
 import config
@@ -99,6 +100,34 @@ class PostgresCursorWrapper:
 
         return (clean, None, has_returning)
 
+    def _inline_simple_query(self, sql, clean_params):
+        if not clean_params:
+            return None
+        if not self._cur.__class__.__module__.startswith("pg8000"):
+            return None
+        convs = getattr(pg8000, "converters", None)
+        if convs is None:
+            return None
+        for v in clean_params:
+            if not isinstance(v, (int, float, str, bool, type(None))):
+                return None
+            if isinstance(v, str) and "\x00" in v:
+                return None
+        tokens = []
+        for m in re.finditer(r"'[^']*(?:''[^']*)*'|%s", sql):
+            if m.group(0) == "%s":
+                tokens.append((m.start(), m.end()))
+        if len(tokens) != len(clean_params):
+            return None
+        parts = []
+        last = 0
+        for idx, (st, en) in enumerate(tokens):
+            parts.append(sql[last:st])
+            parts.append(convs.literal(clean_params[idx]))
+            last = en
+        parts.append(sql[last:])
+        return "".join(parts)
+
     def execute(self, query, params=None):
         transformed, extra_params, has_returning = self._transform_query(query)
         if transformed is None:
@@ -111,8 +140,12 @@ class PostgresCursorWrapper:
         else:
             clean_params = [actual_params]
 
+        inlined = self._inline_simple_query(transformed, clean_params)
         try:
-            self._cur.execute(transformed, clean_params)
+            if inlined is not None:
+                self._cur.execute(inlined)
+            else:
+                self._cur.execute(transformed, clean_params)
         except Exception:
             if hasattr(self, "_parent_wrapper") and self._parent_wrapper:
                 self._parent_wrapper.danh_dau_hong()

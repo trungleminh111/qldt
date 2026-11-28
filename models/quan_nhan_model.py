@@ -234,18 +234,60 @@ def xoa_quan_nhan(ma_tu_sinh):
     ket_noi.close()
 
 def import_quan_nhan_excel(file_path, khoa_don_vi_gioi_han=None):
-    wb = openpyxl.load_workbook(file_path)
+    wb = openpyxl.load_workbook(file_path, data_only=True)
     sheet = wb.active
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
 
     con_tro.execute("SELECT ma_tu_sinh, ten_cap_bac, ma_cap_bac FROM cap_bac")
-    cap_bac_dict = {row[1].lower(): row[0] for row in con_tro.fetchall()}
-    con_tro.execute("SELECT ma_tu_sinh, ten_chuc_vu, ma_chuc_vu FROM chuc_vu")
-    chuc_vu_dict = {row[1].lower(): row[0] for row in con_tro.fetchall()}
-    con_tro.execute("SELECT ma_tu_sinh, ten_don_vi, ma_don_vi FROM don_vi")
-    don_vi_dict = {row[1].lower(): row[0] for row in con_tro.fetchall()}
+    cap_bac_dict = {}
+    mac_dinh_cb = None
+    for row in con_tro.fetchall():
+        if mac_dinh_cb is None:
+            mac_dinh_cb = row[0]
+        if row[1]:
+            cap_bac_dict[str(row[1]).strip().lower()] = row[0]
+        if row[2]:
+            cap_bac_dict[str(row[2]).strip().lower()] = row[0]
 
+    con_tro.execute("SELECT ma_tu_sinh, ten_chuc_vu, ma_chuc_vu FROM chuc_vu")
+    chuc_vu_dict = {}
+    mac_dinh_cv = None
+    for row in con_tro.fetchall():
+        if mac_dinh_cv is None:
+            mac_dinh_cv = row[0]
+        if row[1]:
+            chuc_vu_dict[str(row[1]).strip().lower()] = row[0]
+        if row[2]:
+            chuc_vu_dict[str(row[2]).strip().lower()] = row[0]
+
+    con_tro.execute("SELECT ma_tu_sinh, ten_don_vi, ma_don_vi, thu_tu FROM don_vi ORDER BY thu_tu ASC, ma_tu_sinh ASC")
+    don_vi_dict = {}
+    mac_dinh_dv = None
+    max_thu_tu = 0
+    dv_count = 0
+    for row in con_tro.fetchall():
+        dv_count += 1
+        if mac_dinh_dv is None:
+            mac_dinh_dv = row[0]
+        if row[1]:
+            don_vi_dict[str(row[1]).strip().lower()] = row[0]
+        if row[2]:
+            don_vi_dict[str(row[2]).strip().lower()] = row[0]
+        if row[3] and int(row[3]) > max_thu_tu:
+            max_thu_tu = int(row[3])
+
+    if mac_dinh_cb is None or mac_dinh_cv is None:
+        wb.close()
+        ket_noi.close()
+        raise ValueError("Danh mục cấp bậc hoặc chức vụ đang trống.")
+
+    con_tro.execute("SELECT ma_tu_sinh, ma_quan_nhan FROM quan_nhan")
+    qn_hien_co = {str(r[1]).strip(): r[0] for r in con_tro.fetchall() if r[1]}
+
+    ds_them_moi = []
+    ma_moi_da_them = set()
+    ds_cap_nhat = []
     so_dong_thanh_cong = 0
     hang_bat_dau = 2
     for r in range(hang_bat_dau, sheet.max_row + 1):
@@ -253,38 +295,77 @@ def import_quan_nhan_excel(file_path, khoa_don_vi_gioi_han=None):
         ho_ten = sheet.cell(row=r, column=2).value
         ten_cb = str(sheet.cell(row=r, column=3).value or "").strip().lower()
         ten_cv = str(sheet.cell(row=r, column=4).value or "").strip().lower()
-        ten_dv = str(sheet.cell(row=r, column=5).value or "").strip().lower()
+        ten_dv_raw = str(sheet.cell(row=r, column=5).value or "").strip()
+        ten_dv = ten_dv_raw.lower()
 
         if not ma_qn or not ho_ten:
             continue
 
         ma_qn = str(ma_qn).strip()
         ho_ten = str(ho_ten).strip()
+        if not ma_qn or not ho_ten:
+            continue
 
-        k_cb = cap_bac_dict.get(ten_cb, list(cap_bac_dict.values())[0])
-        k_cv = chuc_vu_dict.get(ten_cv, list(chuc_vu_dict.values())[0])
-        k_dv = don_vi_dict.get(ten_dv, list(don_vi_dict.values())[0])
+        k_cb = cap_bac_dict.get(ten_cb, mac_dinh_cb)
+        k_cv = chuc_vu_dict.get(ten_cv, mac_dinh_cv)
+        k_dv = don_vi_dict.get(ten_dv)
+
+        if k_dv is None:
+            if ten_dv and not khoa_don_vi_gioi_han:
+                dv_count += 1
+                max_thu_tu += 1
+                ma_dv_moi = f"DV{dv_count}"
+                while ma_dv_moi.lower() in don_vi_dict:
+                    dv_count += 1
+                    ma_dv_moi = f"DV{dv_count}"
+                con_tro.execute(
+                    "INSERT INTO don_vi (ma_don_vi, ten_don_vi, khoa_don_vi_cha, thu_tu, dang_dung) VALUES (?, ?, NULL, ?, 1)",
+                    (ma_dv_moi, ten_dv_raw, max_thu_tu)
+                )
+                k_dv = con_tro.lastrowid
+                don_vi_dict[ten_dv] = k_dv
+                don_vi_dict[ma_dv_moi.lower()] = k_dv
+                if mac_dinh_dv is None:
+                    mac_dinh_dv = k_dv
+            else:
+                k_dv = mac_dinh_dv
+
+        if k_dv is None:
+            wb.close()
+            ket_noi.close()
+            raise ValueError("Chưa có phân đội nào trong hệ thống. Vui lòng tạo phân đội hoặc điền tên Đơn vị trong tệp Excel.")
 
         if khoa_don_vi_gioi_han and not kiem_tra_thuoc_don_vi(k_dv, khoa_don_vi_gioi_han):
             continue
 
-        con_tro.execute("SELECT ma_tu_sinh FROM quan_nhan WHERE ma_quan_nhan = ?", (ma_qn,))
-        ton_tai = con_tro.fetchone()
-        if ton_tai:
-            con_tro.execute("""
-                UPDATE quan_nhan
-                SET ho_ten = ?, khoa_cap_bac = ?, khoa_chuc_vu = ?, khoa_don_vi = ?, da_xoa = 0
-                WHERE ma_tu_sinh = ?
-            """, (ho_ten, k_cb, k_cv, k_dv, ton_tai[0]))
-        else:
-            con_tro.execute("""
-                INSERT INTO quan_nhan (ma_quan_nhan, ho_ten, khoa_cap_bac, khoa_chuc_vu, khoa_don_vi)
-                VALUES (?, ?, ?, ?, ?)
-            """, (ma_qn, ho_ten, k_cb, k_cv, k_dv))
-        so_dong_thanh_cong += 1
+        if ma_qn in qn_hien_co:
+            ds_cap_nhat.append((ho_ten, k_cb, k_cv, k_dv, qn_hien_co[ma_qn]))
+            so_dong_thanh_cong += 1
+        elif ma_qn not in ma_moi_da_them:
+            ds_them_moi.append((ma_qn, ho_ten, k_cb, k_cv, k_dv))
+            ma_moi_da_them.add(ma_qn)
+            so_dong_thanh_cong += 1
+
+    wb.close()
+
+    for cap_nhat in ds_cap_nhat:
+        con_tro.execute("""
+            UPDATE quan_nhan
+            SET ho_ten = ?, khoa_cap_bac = ?, khoa_chuc_vu = ?, khoa_don_vi = ?, da_xoa = 0
+            WHERE ma_tu_sinh = ?
+        """, cap_nhat)
+
+    if ds_them_moi:
+        placeholders = ", ".join(["(?, ?, ?, ?, ?)"] * len(ds_them_moi))
+        flat_params = [v for row in ds_them_moi for v in row]
+        con_tro.execute(
+            f"INSERT INTO quan_nhan (ma_quan_nhan, ho_ten, khoa_cap_bac, khoa_chuc_vu, khoa_don_vi) VALUES {placeholders}",
+            flat_params
+        )
 
     ket_noi.commit()
     ket_noi.close()
+    xoa_cache_danh_muc()
     return so_dong_thanh_cong
 
 def lay_tat_ca_don_vi():
@@ -322,7 +403,7 @@ def lay_chi_tiet_don_vi(ma_tu_sinh):
 def lay_goi_y_phan_doi_tiep_theo():
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
-    con_tro.execute("SELECT ma_don_vi, ten_don_vi FROM don_vi WHERE khoa_don_vi_cha IS NOT NULL")
+    con_tro.execute("SELECT ma_don_vi, ten_don_vi FROM don_vi")
     rows = con_tro.fetchall()
     ket_noi.close()
     max_num = 0
@@ -336,10 +417,13 @@ def lay_goi_y_phan_doi_tiep_theo():
     return {
         "ma_don_vi": f"TD{next_num}",
         "ten_don_vi": f"Trung đội {next_num}",
-        "thu_tu": next_num
+        "thu_tu": next_num,
+        "ma_goi_y": f"TD{next_num}",
+        "ten_goi_y": f"Trung đội {next_num}",
+        "thu_tu_tiep_theo": next_num
     }
 
-def them_don_vi(ma_don_vi, ten_don_vi, khoa_don_vi_cha=1, thu_tu=None):
+def them_don_vi(ma_don_vi, ten_don_vi, khoa_don_vi_cha=None, thu_tu=None):
     ma_don_vi = (ma_don_vi or "").strip().upper()
     ten_don_vi = (ten_don_vi or "").strip()
     if not ma_don_vi or not ten_don_vi:
@@ -353,8 +437,13 @@ def them_don_vi(ma_don_vi, ten_don_vi, khoa_don_vi_cha=1, thu_tu=None):
         ket_noi.close()
         raise ValueError(f"Mã phân đội '{ma_don_vi}' đã tồn tại trong hệ thống.")
 
+    if khoa_don_vi_cha is not None:
+        con_tro.execute("SELECT 1 FROM don_vi WHERE ma_tu_sinh = ?", (khoa_don_vi_cha,))
+        if not con_tro.fetchone():
+            khoa_don_vi_cha = None
+
     if thu_tu is None or str(thu_tu).strip() == "":
-        con_tro.execute("SELECT MAX(thu_tu) as max_tt FROM don_vi WHERE khoa_don_vi_cha IS NOT NULL")
+        con_tro.execute("SELECT MAX(thu_tu) as max_tt FROM don_vi")
         max_tt = con_tro.fetchone()["max_tt"] or 0
         thu_tu = max_tt + 1
     else:

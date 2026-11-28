@@ -236,7 +236,7 @@ def lay_goi_y_tu_tiep_theo():
     import re
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
-    con_tro.execute("SELECT ma_tu FROM tu ORDER BY ma_tu_sinh DESC")
+    con_tro.execute("SELECT ma_tu FROM tu WHERE dang_dung = 1 ORDER BY ma_tu_sinh DESC")
     rows = con_tro.fetchall()
     ket_noi.close()
     max_num = 0
@@ -277,19 +277,41 @@ def them_tu(ma_tu, ten_tu, vi_tri="", so_ngan=24, khoa_don_vi_quan_ly=None, tien
 
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
+
+    con_tro.execute("SELECT ma_tu_sinh, dang_dung FROM tu WHERE ma_tu = ?", (ma_tu,))
+    ton_tai = con_tro.fetchone()
+    if ton_tai:
+        if ton_tai["dang_dung"] == 1:
+            ket_noi.close()
+            raise ValueError(f"Mã tủ '{ma_tu}' đã tồn tại trong hệ thống.")
+        old_tu_id = ton_tai["ma_tu_sinh"]
+        con_tro.execute("UPDATE tu SET ma_tu = ? WHERE ma_tu_sinh = ?", (f"{ma_tu}_XOA_{old_tu_id}", old_tu_id))
+        con_tro.execute("UPDATE ngan SET ma_ngan = ma_ngan || ? WHERE khoa_tu = ?", (f"_XOA_{old_tu_id}", old_tu_id))
+
+    con_tro.execute("SELECT ma_tu_sinh, ma_ngan, dang_dung FROM ngan WHERE ma_ngan LIKE ?", (f"{ma_tu}-%",))
+    for nc in con_tro.fetchall():
+        if nc["dang_dung"] == 0:
+            con_tro.execute("UPDATE ngan SET ma_ngan = ? WHERE ma_tu_sinh = ?", (f"{nc['ma_ngan']}_XOA_{nc['ma_tu_sinh']}", nc["ma_tu_sinh"]))
+
     con_tro.execute("""
         INSERT INTO tu (ma_tu, ten_tu, vi_tri, so_ngan, khoa_don_vi_quan_ly, dang_dung)
         VALUES (?, ?, ?, ?, ?, 1)
     """, (ma_tu, ten_tu, vi_tri, so_ngan, khoa_don_vi_quan_ly))
     khoa_tu = con_tro.lastrowid
 
+    ngan_rows = []
     for i in range(1, so_ngan + 1):
         ten_ngan = f"{tien_to_ngan}{i:02d}"
         ma_ngan = f"{ma_tu}-{ten_ngan}"
-        con_tro.execute("""
-            INSERT INTO ngan (ma_ngan, ten_ngan, khoa_tu, khoa_quan_nhan, dang_dung)
-            VALUES (?, ?, ?, NULL, 1)
-        """, (ma_ngan, ten_ngan, khoa_tu))
+        ngan_rows.append((ma_ngan, ten_ngan, khoa_tu))
+
+    if ngan_rows:
+        placeholders = ", ".join(["(?, ?, ?, NULL, 1)"] * len(ngan_rows))
+        flat_params = [v for row in ngan_rows for v in row]
+        con_tro.execute(
+            f"INSERT INTO ngan (ma_ngan, ten_ngan, khoa_tu, khoa_quan_nhan, dang_dung) VALUES {placeholders}",
+            flat_params
+        )
 
     ket_noi.commit()
     ket_noi.close()

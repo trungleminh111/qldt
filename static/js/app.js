@@ -439,15 +439,21 @@ document.addEventListener("click", function(e) {
 document.addEventListener("submit", function(e) {
   const form = e.target;
   if (!form) return;
+  if (form.dataset.submitting === "1") {
+    e.preventDefault();
+    return;
+  }
+  form.dataset.submitting = "1";
   const btn = form.querySelector("button[type='submit'], input[type='submit']");
   if (btn) {
     btn.classList.add("btn-loading");
   }
   batDauTai("Đang xử lý dữ liệu...");
   setTimeout(function() {
+    form.dataset.submitting = "0";
     ketThucTai();
     if (btn) {
       btn.classList.remove("btn-loading");
     }
-  }, 6000);
+  }, 15000);
 });

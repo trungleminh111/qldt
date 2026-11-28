@@ -472,7 +472,7 @@ def them_phan_doi():
         return redirect(url_for("cau_hinh.danh_sach_phan_doi"))
 
     khoa_cha = request.form.get("khoa_don_vi_cha")
-    khoa_cha_val = int(khoa_cha) if khoa_cha and khoa_cha.isdigit() else 1
+    khoa_cha_val = int(khoa_cha) if khoa_cha and khoa_cha.isdigit() else None
 
     try:
         them_don_vi(ma_dv, ten_dv, khoa_don_vi_cha=khoa_cha_val, thu_tu=thu_tu_val)
