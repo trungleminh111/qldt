@@ -18,13 +18,13 @@
 </div>
 
 <div class="panel">
-  <form method="GET" action="{{ url_for('quan_nhan.danh_sach') }}" class="toolbar">
-    <input type="text" name="tu_khoa" placeholder="Tìm theo tên, mã quân nhân..." value="{{ tu_khoa }}">
+  <form method="GET" action="{{ url_for('quan_nhan.danh_sach') }}" class="toolbar" id="formTimKiemQuanNhan" data-no-loading="1" onsubmit="event.preventDefault(); locBangQuanNhanLive();">
+    <input type="text" id="timKiemQuanNhanLive" name="tu_khoa" placeholder="Gõ để tìm ngay: tên, chữ giữa, không dấu, mã QN, SĐT..." value="{{ tu_khoa }}" oninput="locBangQuanNhanLive()" autocomplete="off" style="min-width: 280px; flex: 1;">
     {% if not khoa_don_vi_gioi_han and don_vi_list|length > 1 %}
-      <select name="don_vi" onchange="this.form.submit()">
+      <select name="don_vi" id="locDonViQuanNhan" data-server-filtered="{{ '1' if don_vi_hien_tai != 'TAT_CA' else '0' }}" onchange="locBangQuanNhanTheoDonVi(this)">
         <option value="TAT_CA" {% if don_vi_hien_tai == 'TAT_CA' %}selected{% endif %}>Tất cả đơn vị</option>
         {% for dv in don_vi_list %}
-          <option value="{{ dv.ma_don_vi }}" {% if don_vi_hien_tai == dv.ma_don_vi %}selected{% endif %}>{{ dv.ten_don_vi }}</option>
+          <option value="{{ dv.ma_don_vi }}" data-dv-id="{{ dv.ma_tu_sinh }}" {% if don_vi_hien_tai == dv.ma_don_vi %}selected{% endif %}>{{ dv.ten_don_vi }}</option>
         {% endfor %}
       </select>
     {% elif don_vi_list|length == 1 %}
@@ -33,14 +33,12 @@
       </span>
     {% endif %}
     <button type="submit" class="btn-quan-doi btn-qd-secondary">Tìm kiếm</button>
-    {% if tu_khoa or don_vi_hien_tai != 'TAT_CA' %}
-      <a href="{{ url_for('quan_nhan.danh_sach') }}" class="btn-quan-doi btn-qd-ghost">Xóa lọc</a>
-    {% endif %}
+    <button type="button" id="btnXoaLocLive" onclick="xoaLocQuanNhan()" class="btn-quan-doi btn-qd-ghost" style="{% if not tu_khoa and don_vi_hien_tai == 'TAT_CA' %}display: none;{% endif %}">Xóa lọc</button>
 
     <div style="margin-left: auto; display: flex; gap: 8px;">
-      <span class="badge badge-blue">Tổng số: {{ tong_so }}</span>
-      <span class="badge badge-green">Trong tủ: {{ so_da_nop }}</span>
-      <span class="badge badge-amber">Đã lấy: {{ so_da_lay }}</span>
+      <span class="badge badge-blue" id="badgeTongSo">Tổng số: {{ tong_so }}</span>
+      <span class="badge badge-green" id="badgeTrongTu">Trong tủ: {{ so_da_nop }}</span>
+      <span class="badge badge-amber" id="badgeDaLay">Đã lấy: {{ so_da_lay }}</span>
     </div>
   </form>
 
@@ -60,9 +58,12 @@
           <th style="text-align: right;">Thao tác</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="tbodyQuanNhan">
         {% for qn in danh_sach %}
-          <tr>
+          <tr class="dong-quan-nhan"
+              data-khoa-dv="{{ qn.khoa_don_vi or '' }}"
+              data-trang-thai="{{ qn.trang_thai_may or '' }}"
+              data-tim-kiem="{{ [qn.ma_quan_nhan, qn.ho_ten, qn.ngay_sinh, qn.ten_cap_bac, qn.ten_chuc_vu, qn.ten_don_vi, qn.ma_don_vi, qn.ghi_chu, qn.que_quan, qn.tru_quan, qn.ho_ten_cha, qn.ho_ten_me, qn.ten_dien_thoai, qn.ma_thiet_bi]|reject('none')|join(' ') }}">
             <td><code style="font-weight: 700; color: #1e293b;">{{ qn.ma_quan_nhan }}</code></td>
             <td>
               <div class="person-cell">
@@ -120,12 +121,17 @@
             </td>
           </tr>
         {% else %}
-          <tr>
+          <tr id="rowTrongBanDau">
             <td colspan="10" style="text-align: center; color: var(--muted); padding: 36px;">
-              Không tìm thấy quân nhân nào phù hợp.
+              Chưa có quân nhân nào trong danh sách. Hãy bấm <b>Import Excel / Word</b> hoặc <b>Thêm quân nhân</b>.
             </td>
           </tr>
         {% endfor %}
+        <tr id="rowKhongTimThayLive" style="display: none;">
+          <td colspan="10" style="text-align: center; color: var(--muted); padding: 36px;">
+            Không tìm thấy quân nhân nào phù hợp với từ khóa.
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -266,4 +272,125 @@
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const DS_DON_VI_TREE = [
+  {% for dv in don_vi_list %}
+    { id: "{{ dv.ma_tu_sinh }}", ma: "{{ dv.ma_don_vi }}", cha: "{{ dv.khoa_don_vi_cha or '' }}" },
+  {% endfor %}
+];
+
+function layTapDonViCon(dvIdGoc) {
+  const tap = new Set([String(dvIdGoc)]);
+  let thayDoi = true;
+  while (thayDoi) {
+    thayDoi = false;
+    DS_DON_VI_TREE.forEach(dv => {
+      if (dv.cha && tap.has(String(dv.cha)) && !tap.has(String(dv.id))) {
+        tap.add(String(dv.id));
+        thayDoi = true;
+      }
+    });
+  }
+  return tap;
+}
+
+function locBangQuanNhanTheoDonVi(selectEl) {
+  if (!selectEl) return;
+  if (selectEl.dataset.serverFiltered === "1") {
+    selectEl.form.submit();
+    return;
+  }
+  locBangQuanNhanLive();
+}
+
+function locBangQuanNhanLive() {
+  const input = document.getElementById("timKiemQuanNhanLive");
+  const selectDv = document.getElementById("locDonViQuanNhan");
+  const btnXoa = document.getElementById("btnXoaLocLive");
+  const rows = document.querySelectorAll("#tbodyQuanNhan tr.dong-quan-nhan");
+  const emptyLive = document.getElementById("rowKhongTimThayLive");
+
+  const tuKhoa = chuanHoaTimKiem(input ? input.value : "");
+  const cacTu = tuKhoa ? tuKhoa.split(" ") : [];
+
+  let tapDvHopLe = null;
+  if (selectDv && selectDv.dataset.serverFiltered !== "1" && selectDv.value !== "TAT_CA") {
+    const opt = selectDv.options[selectDv.selectedIndex];
+    const dvId = opt ? opt.getAttribute("data-dv-id") : "";
+    if (dvId) {
+      tapDvHopLe = layTapDonViCon(dvId);
+    }
+  }
+
+  let tong = 0;
+  let trongTu = 0;
+  let daLay = 0;
+
+  rows.forEach(tr => {
+    const khoaDv = tr.getAttribute("data-khoa-dv") || "";
+    const khopDv = !tapDvHopLe || tapDvHopLe.has(String(khoaDv));
+
+    let khopText = true;
+    if (tuKhoa) {
+      if (!tr._timKiemNorm) {
+        tr._timKiemNorm = chuanHoaTimKiem(tr.getAttribute("data-tim-kiem") || tr.textContent);
+      }
+      khopText = tr._timKiemNorm.includes(tuKhoa) || cacTu.every(t => tr._timKiemNorm.includes(t));
+    }
+
+    if (khopDv && khopText) {
+      tr.style.display = "";
+      tong++;
+      const tt = tr.getAttribute("data-trang-thai") || "";
+      if (tt === "Trong tủ" || tt === "Đã nộp") trongTu++;
+      else if (tt === "Đã lấy") daLay++;
+    } else {
+      tr.style.display = "none";
+    }
+  });
+
+  if (emptyLive && rows.length > 0) {
+    emptyLive.style.display = tong === 0 ? "" : "none";
+  }
+
+  const bTong = document.getElementById("badgeTongSo");
+  const bTu = document.getElementById("badgeTrongTu");
+  const bLay = document.getElementById("badgeDaLay");
+  if (bTong) bTong.textContent = `Tổng số: ${tong}`;
+  if (bTu) bTu.textContent = `Trong tủ: ${trongTu}`;
+  if (bLay) bLay.textContent = `Đã lấy: ${daLay}`;
+
+  if (btnXoa) {
+    const dangLoc = Boolean(tuKhoa) || (selectDv && selectDv.value !== "TAT_CA");
+    btnXoa.style.display = dangLoc ? "inline-flex" : "none";
+  }
+}
+
+function xoaLocQuanNhan() {
+  const input = document.getElementById("timKiemQuanNhanLive");
+  const selectDv = document.getElementById("locDonViQuanNhan");
+  if (selectDv && selectDv.dataset.serverFiltered === "1") {
+    window.location.href = "{{ url_for('quan_nhan.danh_sach') }}";
+    return;
+  }
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  if (selectDv) {
+    selectDv.value = "TAT_CA";
+  }
+  locBangQuanNhanLive();
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  const input = document.getElementById("timKiemQuanNhanLive");
+  if (input && input.value.trim()) {
+    locBangQuanNhanLive();
+  }
+});
+</script>
 {% endblock %}

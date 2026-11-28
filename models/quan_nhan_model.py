@@ -18,6 +18,12 @@ def _chuyen_khoa_hashable(khoa):
         return tuple(sorted(khoa))
     return khoa
 
+def _chuan_hoa_tim_kiem_vn(chuoi):
+    s = unicodedata.normalize("NFD", str(chuoi or ""))
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    s = s.replace("đ", "d").replace("Đ", "d").lower()
+    return re.sub(r"\s+", " ", s).strip()
+
 def xoa_cache_danh_muc():
     global _cache_don_vi, _cache_cap_bac, _cache_chuc_vu
     _cache_don_vi.clear()
@@ -112,11 +118,6 @@ def lay_tat_ca_quan_nhan(tu_khoa=None, ma_don_vi=None, trang_thai=None, khoa_don
     """
     tham_so = []
 
-    if tu_khoa:
-        cau_lenh += " AND (qn.ma_quan_nhan LIKE ? OR qn.ho_ten LIKE ? OR dt.ma_thiet_bi LIKE ? OR COALESCE(qn.ghi_chu, '') LIKE ? OR COALESCE(qn.que_quan, '') LIKE ?)"
-        tk = f"%{tu_khoa}%"
-        tham_so.extend([tk, tk, tk, tk, tk])
-
     if khoa_don_vi_gioi_han:
         dieu_kien_dv, tham_so_dv = tao_dieu_kien_don_vi("qn.khoa_don_vi", khoa_don_vi_gioi_han)
         cau_lenh += dieu_kien_dv
@@ -138,6 +139,22 @@ def lay_tat_ca_quan_nhan(tu_khoa=None, ma_don_vi=None, trang_thai=None, khoa_don
     con_tro.execute(cau_lenh, tham_so)
     ket_qua = [dict(row) for row in con_tro.fetchall()]
     ket_noi.close()
+
+    if tu_khoa and str(tu_khoa).strip():
+        tu_khoa_norm = _chuan_hoa_tim_kiem_vn(tu_khoa)
+        cac_tu = [t for t in tu_khoa_norm.split(" ") if t]
+        ket_qua_loc = []
+        for qn in ket_qua:
+            noi_dung = " ".join(str(qn.get(c) or "") for c in (
+                "ma_quan_nhan", "ho_ten", "ngay_sinh", "ten_cap_bac", "ten_chuc_vu",
+                "ten_don_vi", "ma_don_vi", "ghi_chu", "que_quan", "tru_quan",
+                "ho_ten_cha", "ho_ten_me", "ma_thiet_bi", "ten_dien_thoai"
+            ))
+            noi_dung_norm = _chuan_hoa_tim_kiem_vn(noi_dung)
+            if tu_khoa_norm in noi_dung_norm or all(t in noi_dung_norm for t in cac_tu):
+                ket_qua_loc.append(qn)
+        return ket_qua_loc
+
     return ket_qua
 
 def lay_chi_tiet_quan_nhan(ma_tu_sinh, khoa_don_vi_gioi_han=None):

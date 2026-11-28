@@ -218,6 +218,17 @@ function kiemTraGioDong() {
 
 let donViHienTai = "ALL";
 
+function chuanHoaTimKiem(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 function locTheoDonVi(btn, donVi) {
   donViHienTai = donVi;
   const btns = document.querySelectorAll(".btn-loc-don-vi");
@@ -236,19 +247,21 @@ function locDanhSachQuanNhan() {
   const goiY = document.getElementById("danhSachGoiYNhanh");
   if (!select) return;
 
-  const tuKhoa = input ? input.value.trim().toLowerCase() : "";
+  const tuKhoa = chuanHoaTimKiem(input ? input.value : "");
+  const cacTu = tuKhoa ? tuKhoa.split(" ") : [];
   const options = select.querySelectorAll("option");
   let soKhop = 0;
   let goiYHtml = "";
 
   options.forEach(opt => {
-    const hoTen = (opt.getAttribute("data-ho-ten") || "").toLowerCase();
-    const maQn = (opt.getAttribute("data-ma-qn") || "").toLowerCase();
+    const hoTen = chuanHoaTimKiem(opt.getAttribute("data-ho-ten") || "");
+    const maQn = chuanHoaTimKiem(opt.getAttribute("data-ma-qn") || "");
     const donVi = opt.getAttribute("data-don-vi") || "";
-    const text = opt.textContent.toLowerCase();
+    const text = chuanHoaTimKiem(opt.textContent);
+    const tongText = `${hoTen} ${maQn} ${text}`;
 
     const khopDonVi = (donViHienTai === "ALL") || donVi.includes(donViHienTai);
-    const khopTuKhoa = !tuKhoa || hoTen.includes(tuKhoa) || maQn.includes(tuKhoa) || text.includes(tuKhoa);
+    const khopTuKhoa = !tuKhoa || tongText.includes(tuKhoa) || cacTu.every(t => tongText.includes(t));
 
     if (khopDonVi && khopTuKhoa) {
       opt.hidden = false;
@@ -437,8 +450,9 @@ document.addEventListener("click", function(e) {
 });
 
 document.addEventListener("submit", function(e) {
+  if (e.defaultPrevented) return;
   const form = e.target;
-  if (!form) return;
+  if (!form || form.dataset.noLoading === "1") return;
   if (form.dataset.submitting === "1") {
     e.preventDefault();
     return;
