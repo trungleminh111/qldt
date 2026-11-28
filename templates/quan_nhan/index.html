@@ -12,7 +12,7 @@
   </div>
   <div class="header-actions">
     <a href="{{ url_for('quan_nhan.tai_mau_excel') }}" class="btn-quan-doi btn-qd-secondary">↓ Tải mẫu Excel</a>
-    <button type="button" class="btn-quan-doi btn-qd-secondary" onclick="moModal('modalImport')">↑ Import Excel</button>
+    <button type="button" class="btn-quan-doi btn-qd-secondary" onclick="moModal('modalImport')">↑ Import Excel / Word</button>
     <button type="button" class="btn-quan-doi btn-qd-primary" onclick="moModal('modalThemQuanNhan')">＋ Thêm quân nhân</button>
   </div>
 </div>
@@ -53,6 +53,7 @@
           <th>Cấp bậc</th>
           <th>Chức vụ</th>
           <th>Đơn vị</th>
+          <th>Thông tin liên hệ</th>
           <th>Điện thoại</th>
           <th>Vị trí tủ / Ngăn</th>
           <th>Trạng thái máy</th>
@@ -70,12 +71,18 @@
                   <a href="{{ url_for('quan_nhan.chi_tiet', id=qn.ma_tu_sinh) }}" style="color: #1d4ed8; text-decoration: none; font-weight: 700; font-size: 13px;">
                     {{ qn.ho_ten }}
                   </a>
+                  {% if qn.ngay_sinh %}
+                    <div style="font-size: 11px; color: var(--muted);">{{ qn.ngay_sinh }}</div>
+                  {% endif %}
                 </div>
               </div>
             </td>
             <td><b>{{ qn.ten_cap_bac }}</b></td>
             <td>{{ qn.ten_chuc_vu }}</td>
             <td>{{ qn.ten_don_vi }}</td>
+            <td style="max-width: 190px; font-size: 12px; color: #334155;">
+              {{ qn.ghi_chu or '-' }}
+            </td>
             <td>
               {% if qn.ten_dien_thoai %}
                 <span style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
@@ -114,7 +121,7 @@
           </tr>
         {% else %}
           <tr>
-            <td colspan="9" style="text-align: center; color: var(--muted); padding: 36px;">
+            <td colspan="10" style="text-align: center; color: var(--muted); padding: 36px;">
               Không tìm thấy quân nhân nào phù hợp.
             </td>
           </tr>
@@ -172,13 +179,54 @@
           <input type="date" id="new_ngay_sinh" name="ngay_sinh">
         </div>
         <div>
-          <label for="new_ngay_nhap_ngu">Ngày nhập ngũ</label>
-          <input type="date" id="new_ngay_nhap_ngu" name="ngay_nhap_ngu">
+          <label for="new_ngay_nhap_ngu">Nhập ngũ (tháng/năm)</label>
+          <input type="text" id="new_ngay_nhap_ngu" name="ngay_nhap_ngu" placeholder="VD: 03/2026">
         </div>
       </div>
 
-      <label for="new_ghi_chu">Ghi chú</label>
-      <input type="text" id="new_ghi_chu" name="ghi_chu" placeholder="Ghi chú thêm (không bắt buộc)">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;">
+        <div>
+          <label for="new_dang_doan">Đảng, Đoàn</label>
+          <input type="text" id="new_dang_doan" name="dang_doan" placeholder="Đảng / Đoàn">
+        </div>
+        <div>
+          <label for="new_dan_toc">Dân tộc</label>
+          <input type="text" id="new_dan_toc" name="dan_toc" placeholder="Kinh">
+        </div>
+        <div>
+          <label for="new_ton_giao">Tôn giáo</label>
+          <input type="text" id="new_ton_giao" name="ton_giao" placeholder="Không">
+        </div>
+        <div>
+          <label for="new_hoc_van">Học vấn</label>
+          <input type="text" id="new_hoc_van" name="hoc_van" placeholder="12 / ĐH">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label for="new_que_quan">Quê quán</label>
+          <input type="text" id="new_que_quan" name="que_quan" placeholder="Xã/Phường, Tỉnh/TP">
+        </div>
+        <div>
+          <label for="new_tru_quan">Trú quán</label>
+          <input type="text" id="new_tru_quan" name="tru_quan" placeholder="Nơi ở hiện nay">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label for="new_ho_ten_cha">Họ tên cha</label>
+          <input type="text" id="new_ho_ten_cha" name="ho_ten_cha" placeholder="Họ tên cha">
+        </div>
+        <div>
+          <label for="new_ho_ten_me">Họ tên mẹ</label>
+          <input type="text" id="new_ho_ten_me" name="ho_ten_me" placeholder="Họ tên mẹ">
+        </div>
+      </div>
+
+      <label for="new_ghi_chu">Thông tin liên hệ (Ghi chú)</label>
+      <input type="text" id="new_ghi_chu" name="ghi_chu" placeholder="VD: Cha: 0978... | Mẹ: 0386...">
 
       <div class="modal-footer">
         <button type="button" class="btn-quan-doi btn-qd-secondary" onclick="dongModal('modalThemQuanNhan')">Hủy</button>
@@ -191,15 +239,19 @@
 <div class="modal-backdrop" id="modalImport">
   <div class="modal">
     <div class="modal-header">
-      <h2>Import danh sách quân nhân từ Excel</h2>
+      <h2>Import danh sách quân nhân (Excel / Word)</h2>
       <button class="modal-close" onclick="dongModal('modalImport')">✕</button>
     </div>
     <form method="POST" action="{{ url_for('quan_nhan.import_excel') }}" enctype="multipart/form-data">
-      <p style="font-size: 12px; color: var(--muted); margin-bottom: 14px;">
-        Chọn tệp tin Excel (.xlsx) theo biểu mẫu chuẩn gồm 5 cột: Mã quân nhân, Họ và tên, Cấp bậc, Chức vụ, Đơn vị.
+      <p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">
+        Hỗ trợ 2 định dạng tệp tin:
       </p>
+      <ul style="font-size: 12px; color: #334155; margin: 0 0 14px 18px; line-height: 1.55;">
+        <li><b>File Word (.doc, .docx)</b>: Bảng danh sách <i>Trích ngang toàn Đại đội</i> (tự động nhận diện phân đội, cấp bậc, chức vụ, quê quán, gia đình và cột Ghi chú làm Thông tin liên hệ).</li>
+        <li><b>File Excel (.xlsx)</b>: Theo mẫu chuẩn hệ thống.</li>
+      </ul>
 
-      <input type="file" name="file_excel" accept=".xlsx" required style="padding: 10px;">
+      <input type="file" name="file_excel" accept=".xlsx,.docx,.doc" required style="padding: 10px;">
 
       <div style="margin-top: 14px;">
         <a href="{{ url_for('quan_nhan.tai_mau_excel') }}" style="color: var(--blue-600); font-size: 11px; text-decoration: none; font-weight: 600;">

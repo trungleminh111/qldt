@@ -459,6 +459,8 @@ def kiem_tra_thuoc_don_vi(khoa_don_vi, khoa_don_vi_gioi_han):
 
 def khoi_tao_co_so_du_lieu():
     if da_khoi_tao_schema():
+        if not nen_dung_postgres():
+            kiem_tra_va_nang_cap_bang_quan_nhan()
         return
     ket_noi = lay_ket_noi()
     con_tro = ket_noi.cursor()
@@ -549,6 +551,14 @@ def khoi_tao_co_so_du_lieu():
         khoa_don_vi INTEGER NOT NULL,
         co_dien_thoai INTEGER DEFAULT 1,
         trang_thai TEXT DEFAULT 'DANG_PHUC_VU',
+        dang_doan TEXT,
+        dan_toc TEXT,
+        ton_giao TEXT,
+        hoc_van TEXT,
+        que_quan TEXT,
+        tru_quan TEXT,
+        ho_ten_cha TEXT,
+        ho_ten_me TEXT,
         ghi_chu TEXT,
         da_xoa INTEGER DEFAULT 0,
         ngay_tao TEXT DEFAULT (datetime('now', 'localtime')),
@@ -757,6 +767,7 @@ def khoi_tao_co_so_du_lieu():
     ket_noi.commit()
     ket_noi.close()
     kiem_tra_va_nang_cap_bang_ngay_dac_biet()
+    kiem_tra_va_nang_cap_bang_quan_nhan()
 
 def kiem_tra_va_nang_cap_bang_ngay_dac_biet():
     ket_noi = lay_ket_noi()
@@ -765,6 +776,27 @@ def kiem_tra_va_nang_cap_bang_ngay_dac_biet():
     cot_ndb = [row["name"] for row in con_tro.fetchall()]
     if cot_ndb and "loai_lap" not in cot_ndb:
         con_tro.execute("ALTER TABLE ngay_dac_biet ADD COLUMN loai_lap TEXT DEFAULT 'MOT_LAN'")
+    ket_noi.commit()
+    ket_noi.close()
+
+def kiem_tra_va_nang_cap_bang_quan_nhan():
+    ket_noi = lay_ket_noi()
+    con_tro = ket_noi.cursor()
+    con_tro.execute("PRAGMA table_info(quan_nhan)")
+    cot_qn = {row["name"].lower() for row in con_tro.fetchall()}
+    cac_cot_moi = [
+        "dang_doan",
+        "dan_toc",
+        "ton_giao",
+        "hoc_van",
+        "que_quan",
+        "tru_quan",
+        "ho_ten_cha",
+        "ho_ten_me",
+    ]
+    for cot in cac_cot_moi:
+        if cot_qn and cot not in cot_qn:
+            con_tro.execute(f"ALTER TABLE quan_nhan ADD COLUMN {cot} TEXT")
     ket_noi.commit()
     ket_noi.close()
 

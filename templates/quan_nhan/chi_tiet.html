@@ -80,6 +80,38 @@
           <span>Ngày nhập ngũ</span>
           <b>{{ qn.ngay_nhap_ngu or 'Chưa cập nhật' }}</b>
         </div>
+        <div>
+          <span>Đảng / Đoàn</span>
+          <b>{{ qn.dang_doan or 'Chưa cập nhật' }}</b>
+        </div>
+        <div>
+          <span>Trình độ học vấn</span>
+          <b>{{ qn.hoc_van or 'Chưa cập nhật' }}</b>
+        </div>
+        <div>
+          <span>Dân tộc / Tôn giáo</span>
+          <b>{{ qn.dan_toc or '-' }}{% if qn.ton_giao %} · {{ qn.ton_giao }}{% endif %}</b>
+        </div>
+        <div>
+          <span>Thông tin liên hệ (Gia đình)</span>
+          <b style="color: #0f766e;">{{ qn.ghi_chu or 'Chưa cập nhật' }}</b>
+        </div>
+        <div>
+          <span>Quê quán</span>
+          <b>{{ qn.que_quan or 'Chưa cập nhật' }}</b>
+        </div>
+        <div>
+          <span>Trú quán</span>
+          <b>{{ qn.tru_quan or 'Chưa cập nhật' }}</b>
+        </div>
+        <div>
+          <span>Họ tên cha</span>
+          <b>{{ qn.ho_ten_cha or 'Chưa cập nhật' }}</b>
+        </div>
+        <div>
+          <span>Họ tên mẹ</span>
+          <b>{{ qn.ho_ten_me or 'Chưa cập nhật' }}</b>
+        </div>
       </div>
     </div>
 
@@ -247,12 +279,53 @@
           <input type="date" id="edit_ngay_sinh" name="ngay_sinh" value="{{ qn.ngay_sinh or '' }}">
         </div>
         <div>
-          <label for="edit_ngay_nhap_ngu">Ngày nhập ngũ</label>
-          <input type="date" id="edit_ngay_nhap_ngu" name="ngay_nhap_ngu" value="{{ qn.ngay_nhap_ngu or '' }}">
+          <label for="edit_ngay_nhap_ngu">Nhập ngũ (tháng/năm)</label>
+          <input type="text" id="edit_ngay_nhap_ngu" name="ngay_nhap_ngu" value="{{ qn.ngay_nhap_ngu or '' }}" placeholder="VD: 03/2026">
         </div>
       </div>
 
-      <label for="edit_ghi_chu">Ghi chú</label>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;">
+        <div>
+          <label for="edit_dang_doan">Đảng, Đoàn</label>
+          <input type="text" id="edit_dang_doan" name="dang_doan" value="{{ qn.dang_doan or '' }}">
+        </div>
+        <div>
+          <label for="edit_dan_toc">Dân tộc</label>
+          <input type="text" id="edit_dan_toc" name="dan_toc" value="{{ qn.dan_toc or '' }}">
+        </div>
+        <div>
+          <label for="edit_ton_giao">Tôn giáo</label>
+          <input type="text" id="edit_ton_giao" name="ton_giao" value="{{ qn.ton_giao or '' }}">
+        </div>
+        <div>
+          <label for="edit_hoc_van">Học vấn</label>
+          <input type="text" id="edit_hoc_van" name="hoc_van" value="{{ qn.hoc_van or '' }}">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label for="edit_que_quan">Quê quán</label>
+          <input type="text" id="edit_que_quan" name="que_quan" value="{{ qn.que_quan or '' }}">
+        </div>
+        <div>
+          <label for="edit_tru_quan">Trú quán</label>
+          <input type="text" id="edit_tru_quan" name="tru_quan" value="{{ qn.tru_quan or '' }}">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label for="edit_ho_ten_cha">Họ tên cha</label>
+          <input type="text" id="edit_ho_ten_cha" name="ho_ten_cha" value="{{ qn.ho_ten_cha or '' }}">
+        </div>
+        <div>
+          <label for="edit_ho_ten_me">Họ tên mẹ</label>
+          <input type="text" id="edit_ho_ten_me" name="ho_ten_me" value="{{ qn.ho_ten_me or '' }}">
+        </div>
+      </div>
+
+      <label for="edit_ghi_chu">Thông tin liên hệ (Ghi chú)</label>
       <input type="text" id="edit_ghi_chu" name="ghi_chu" value="{{ qn.ghi_chu or '' }}">
 
       <div class="modal-footer">

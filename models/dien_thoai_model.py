@@ -40,8 +40,12 @@ def lay_tat_ca_dien_thoai(tu_khoa=None, ma_don_vi=None, khoa_don_vi_gioi_han=Non
         cau_lenh += dieu_kien
         tham_so.extend(params)
     elif ma_don_vi and ma_don_vi != "TAT_CA":
-        cau_lenh += " AND (dv.ma_don_vi = ? OR dv.ma_tu_sinh = ?)"
-        tham_so.extend([ma_don_vi, ma_don_vi])
+        if str(ma_don_vi).isdigit():
+            cau_lenh += " AND dv.ma_tu_sinh = ?"
+            tham_so.append(int(ma_don_vi))
+        else:
+            cau_lenh += " AND dv.ma_don_vi = ?"
+            tham_so.append(ma_don_vi)
 
     cau_lenh += " ORDER BY dt.ma_tu_sinh ASC"
     con_tro.execute(cau_lenh, tham_so)

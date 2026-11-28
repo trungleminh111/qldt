@@ -11,6 +11,7 @@ from models.quan_nhan_model import (
     sua_quan_nhan,
     xoa_quan_nhan,
     import_quan_nhan_excel,
+    import_quan_nhan_word,
     lay_danh_sach_don_vi,
     lay_danh_sach_cap_bac,
     lay_danh_sach_chuc_vu
@@ -82,9 +83,17 @@ def them():
     khoa_cb = request.form.get("khoa_cap_bac")
     khoa_cv = request.form.get("khoa_chuc_vu")
     khoa_dv = request.form.get("khoa_don_vi")
-    ngay_sinh = request.form.get("ngay_sinh")
-    ngay_nhap_ngu = request.form.get("ngay_nhap_ngu")
-    ghi_chu = request.form.get("ghi_chu", "").strip()
+    ngay_sinh = request.form.get("ngay_sinh") or None
+    ngay_nhap_ngu = request.form.get("ngay_nhap_ngu") or None
+    dang_doan = request.form.get("dang_doan", "").strip() or None
+    dan_toc = request.form.get("dan_toc", "").strip() or None
+    ton_giao = request.form.get("ton_giao", "").strip() or None
+    hoc_van = request.form.get("hoc_van", "").strip() or None
+    que_quan = request.form.get("que_quan", "").strip() or None
+    tru_quan = request.form.get("tru_quan", "").strip() or None
+    ho_ten_cha = request.form.get("ho_ten_cha", "").strip() or None
+    ho_ten_me = request.form.get("ho_ten_me", "").strip() or None
+    ghi_chu = request.form.get("ghi_chu", "").strip() or None
 
     khoa_don_vi_gioi_han = lay_don_vi_gioi_han()
     if khoa_don_vi_gioi_han:
@@ -113,7 +122,15 @@ def them():
             khoa_don_vi=khoa_dv,
             ngay_sinh=ngay_sinh,
             ngay_nhap_ngu=ngay_nhap_ngu,
-            ghi_chu=ghi_chu
+            ghi_chu=ghi_chu,
+            dang_doan=dang_doan,
+            dan_toc=dan_toc,
+            ton_giao=ton_giao,
+            hoc_van=hoc_van,
+            que_quan=que_quan,
+            tru_quan=tru_quan,
+            ho_ten_cha=ho_ten_cha,
+            ho_ten_me=ho_ten_me
         )
         flash(f"Đã thêm quân nhân {ho_ten} thành công.", "thanh_cong")
     except Exception as e:
@@ -138,9 +155,17 @@ def sua(id):
     khoa_cb = request.form.get("khoa_cap_bac")
     khoa_cv = request.form.get("khoa_chuc_vu")
     khoa_dv = request.form.get("khoa_don_vi")
-    ngay_sinh = request.form.get("ngay_sinh")
-    ngay_nhap_ngu = request.form.get("ngay_nhap_ngu")
-    ghi_chu = request.form.get("ghi_chu", "").strip()
+    ngay_sinh = request.form.get("ngay_sinh") or None
+    ngay_nhap_ngu = request.form.get("ngay_nhap_ngu") or None
+    dang_doan = request.form.get("dang_doan", "").strip() or None
+    dan_toc = request.form.get("dan_toc", "").strip() or None
+    ton_giao = request.form.get("ton_giao", "").strip() or None
+    hoc_van = request.form.get("hoc_van", "").strip() or None
+    que_quan = request.form.get("que_quan", "").strip() or None
+    tru_quan = request.form.get("tru_quan", "").strip() or None
+    ho_ten_cha = request.form.get("ho_ten_cha", "").strip() or None
+    ho_ten_me = request.form.get("ho_ten_me", "").strip() or None
+    ghi_chu = request.form.get("ghi_chu", "").strip() or None
 
     if khoa_don_vi_gioi_han:
         if isinstance(khoa_don_vi_gioi_han, list):
@@ -164,7 +189,15 @@ def sua(id):
             khoa_don_vi=khoa_dv,
             ngay_sinh=ngay_sinh,
             ngay_nhap_ngu=ngay_nhap_ngu,
-            ghi_chu=ghi_chu
+            ghi_chu=ghi_chu,
+            dang_doan=dang_doan,
+            dan_toc=dan_toc,
+            ton_giao=ton_giao,
+            hoc_van=hoc_van,
+            que_quan=que_quan,
+            tru_quan=tru_quan,
+            ho_ten_cha=ho_ten_cha,
+            ho_ten_me=ho_ten_me
         )
         flash("Đã cập nhật hồ sơ quân nhân thành công.", "thanh_cong")
     except Exception as e:
@@ -193,25 +226,31 @@ def xoa(id):
     return redirect(url_for("quan_nhan.danh_sach"))
 
 @quan_nhan_bp.route("/quan-nhan/import-excel", methods=["POST"])
+@quan_nhan_bp.route("/quan-nhan/import", methods=["POST"])
 @yeu_cau_dang_nhap
 @yeu_cau_quyen("QUANNHAN.SUA", "QUANNHAN.XEM")
 def import_excel():
     tep_tin = request.files.get("file_excel")
     if not tep_tin or tep_tin.filename == "":
-        flash("Vui lòng chọn tệp tin Excel (.xlsx).", "canh_bao")
+        flash("Vui lòng chọn tệp tin Excel (.xlsx) hoặc Word (.doc, .docx).", "canh_bao")
         return redirect(url_for("quan_nhan.danh_sach"))
 
     os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
     ten_file = os.path.basename(tep_tin.filename) or "import_quan_nhan.xlsx"
+    duoi_file = os.path.splitext(ten_file)[1].lower()
     duong_dan_luu = os.path.join(config.UPLOAD_FOLDER, ten_file)
     tep_tin.save(duong_dan_luu)
 
     khoa_don_vi_gioi_han = lay_don_vi_gioi_han()
     try:
-        so_luong = import_quan_nhan_excel(duong_dan_luu, khoa_don_vi_gioi_han=khoa_don_vi_gioi_han)
-        flash(f"Đã import thành công {so_luong} quân nhân từ tệp Excel.", "thanh_cong")
+        if duoi_file in (".docx", ".doc"):
+            so_luong = import_quan_nhan_word(duong_dan_luu, khoa_don_vi_gioi_han=khoa_don_vi_gioi_han)
+            flash(f"Đã import thành công {so_luong} quân nhân từ tệp Word.", "thanh_cong")
+        else:
+            so_luong = import_quan_nhan_excel(duong_dan_luu, khoa_don_vi_gioi_han=khoa_don_vi_gioi_han)
+            flash(f"Đã import thành công {so_luong} quân nhân từ tệp Excel.", "thanh_cong")
     except Exception as e:
-        flash(f"Lỗi khi đọc tệp Excel: {str(e)}", "nguy_hiem")
+        flash(f"Lỗi khi đọc tệp tin: {str(e)}", "nguy_hiem")
     finally:
         if os.path.exists(duong_dan_luu):
             os.remove(duong_dan_luu)
@@ -225,10 +264,22 @@ def tai_mau_excel():
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "DanhSachQuanNhan"
-    tieu_de = ["Mã quân nhân", "Họ và tên", "Cấp bậc", "Chức vụ", "Đơn vị"]
+    tieu_de = [
+        "Mã quân nhân", "Họ và tên", "Cấp bậc", "Chức vụ", "Đơn vị",
+        "Ngày sinh", "Nhập ngũ", "Đảng, Đoàn", "Dân tộc", "Tôn giáo",
+        "Học vấn", "Quê quán", "Trú quán", "Họ tên cha", "Họ tên mẹ", "Thông tin liên hệ"
+    ]
     ws.append(tieu_de)
-    ws.append(["QN015", "Nguyễn Văn Mẫu", "Binh nhì", "Chiến sĩ", "Trung đội 1"])
-    ws.append(["QN016", "Trần Văn Mẫu", "Hạ sĩ", "Tiểu đội trưởng", "Trung đội 2"])
+    ws.append([
+        "QN015", "Nguyễn Văn Mẫu", "Binh nhì", "Chiến sĩ", "Trung đội 1",
+        "17/09/2005", "03/2026", "Đoàn", "Kinh", "Không",
+        "12", "Hòa Vang, Đà Nẵng", "Hòa Vang, Đà Nẵng", "Nguyễn Văn A", "Trần Thị B", "Mẹ: 0978570494"
+    ])
+    ws.append([
+        "QN016", "Trần Văn Mẫu", "Hạ sĩ", "Tiểu đội trưởng", "Trung đội 2",
+        "22/03/2004", "02/2025", "Đảng", "Kinh", "Không",
+        "ĐH", "Núi Thành, Đà Nẵng", "Núi Thành, Đà Nẵng", "Trần Văn C", "Lê Thị D", "Cha: 0967874964 | Mẹ: 0386572290"
+    ])
 
     stream = BytesIO()
     wb.save(stream)
