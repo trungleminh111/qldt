@@ -393,6 +393,7 @@ def danh_sach_lich_su(tu_khoa=None, ngay=None, loai=None, limit=100, khoa_don_vi
     con_tro = ket_noi.cursor()
     cau_lenh = """
         SELECT gn.ma_tu_sinh, gn.thoi_gian, gn.loai, gn.ket_qua, gn.ten_nguoi_thuc_hien, gn.ghi_chu,
+               gn.khoa_quan_nhan AS qn_id, gn.khoa_dien_thoai AS dt_id,
                qn.ma_quan_nhan, qn.ho_ten, cb.ten_cap_bac, dv.ten_don_vi,
                dt.ma_thiet_bi, dt.ten_dien_thoai,
                ng.ma_ngan, ng.ten_ngan, t.ma_tu

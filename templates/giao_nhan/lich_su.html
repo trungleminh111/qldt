@@ -11,7 +11,7 @@
     <p>Toàn bộ lượt lấy máy, nộp máy được ghi nhận tự động và không thể xóa.</p>
   </div>
   <div class="header-actions">
-    <a href="{{ url_for('bao_cao.xuat_excel') }}" class="btn-quan-doi btn-qd-primary">↓ Xuất Excel</a>
+    <a href="{{ url_for('bao_cao.xuat_excel', tu_khoa=tu_khoa, ngay=ngay, loai=loai) }}" class="btn-quan-doi btn-qd-primary">↓ Xuất Excel</a>
     <button type="button" class="btn-quan-doi btn-qd-secondary" onclick="window.print()">⎙ In A4</button>
   </div>
 </div>
@@ -40,7 +40,7 @@
           <th>Thiết bị</th>
           <th>Vị trí tủ / Ngăn</th>
           <th>Thao tác</th>
-          <th>Kết quả</th>
+          <th>Trường hợp</th>
           <th>Người thực hiện</th>
           <th>Ghi chú</th>
         </tr>
@@ -73,12 +73,10 @@
               {% endif %}
             </td>
             <td>
-              {% if h.ket_qua == 'DUNG_GIO' %}
-                <span class="badge badge-green">Đúng giờ</span>
-              {% elif h.ket_qua == 'NGOAI_LE' %}
+              {% if h.ket_qua == 'NGOAI_LE' %}
                 <span class="badge badge-amber">Ngoại lệ</span>
               {% else %}
-                <span class="badge badge-red">{{ h.ket_qua }}</span>
+                <span class="badge badge-green">Đúng giờ</span>
               {% endif %}
             </td>
             <td>{{ h.ten_nguoi_thuc_hien }}</td>
